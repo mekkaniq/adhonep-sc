@@ -96,3 +96,15 @@ html[data-theme="dark"] body,html[data-theme="dark"] .admin-main{background-colo
 .nginner .nav .nav-txt{white-space:normal;line-height:1.25}
 .side .pillnum:empty{display:none}
 .side .pillnum{background:var(--gold);color:var(--navy);font-weight:800;padding:1px 7px;flex:0 0 auto}
+
+/* Eleição de diretoria (pacote 3, 01/12/2026) */
+.el-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.el-cargo{border:1px solid var(--line);border-radius:12px;padding:0 14px;margin:8px 0;background:#fbfcfe}
+.el-cargo[open]{padding-bottom:12px}
+.el-cargo summary{cursor:pointer;padding:12px 0;color:var(--navy);list-style:revert}
+.el-check span{display:flex;align-items:center;gap:8px;padding-top:22px;font-size:13px;color:var(--ink)}
+.el-decisao{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.el-devolvida{background:#fbecee;border-color:#e8b9bd;color:#7c2a26}
+.el-pend{background:#fff3df;border-color:#eee0be;color:#765d2b;margin:0 0 12px}
+#page-elections .panel{margin-bottom:14px}
+html[data-theme="dark"] .el-cargo{background:#13233a;border-color:#2a3d58}

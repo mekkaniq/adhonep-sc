@@ -28,6 +28,8 @@ const comunicados = [
 const CONFIG = { lancamento: null, alerta_mandato_dias: [60, 30] };
 /* Designações (secretário / representante de campo) simuladas */
 const DELEG = [];
+/* Atas de eleição de diretoria simuladas (v3.26) */
+const ELEICOES = [], ELEITOS = [];
 
 /* Perfis fictícios: papel → designações (o capítulo 4 "Brusque" fica na região 2 "Vale do Itajaí") */
 const PERFIS = {
@@ -73,6 +75,31 @@ async function simular(page, papel) {
       return json(r, DELEG[DELEG.length - 1].id);
     }
     if (p.endsWith('/rpc/adh_delegation_end')) { const i = DELEG.findIndex((d) => d.id === (corpo && corpo.p_id)); if (i >= 0) DELEG.splice(i, 1); return json(r, null); }
+    if (p.endsWith('/adh_elections')) {
+      const id = Number((u.searchParams.get('id') || '').replace('eq.', ''));
+      if (m === 'GET') return json(r, ELEICOES);
+      if (m === 'POST') { const row = { id: 500 + ELEICOES.length, status: 'rascunho', created_at: dia(0), ...(corpo || {}) }; ELEICOES.unshift(row); return json(r, [row], 201); }
+      const i = ELEICOES.findIndex((e) => e.id === id);
+      if (m === 'PATCH') { if (i < 0) return json(r, []); Object.assign(ELEICOES[i], corpo || {}); return json(r, [ELEICOES[i]]); }
+      if (m === 'DELETE') { if (i >= 0) ELEICOES.splice(i, 1); return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' }, body: '' }); }
+    }
+    if (p.endsWith('/adh_election_members')) {
+      if (m === 'GET') { const eid = Number((u.searchParams.get('election_id') || '').replace('eq.', '')); return json(r, ELEITOS.filter((x) => x.election_id === eid)); }
+      if (m === 'POST') {
+        (Array.isArray(corpo) ? corpo : [corpo]).forEach((n) => { const i = ELEITOS.findIndex((x) => x.election_id === n.election_id && x.cargo === n.cargo); if (i >= 0) Object.assign(ELEITOS[i], n); else ELEITOS.push({ id: 900 + ELEITOS.length, ...n }); });
+        return r.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*' }, body: '' });
+      }
+    }
+    if (p.endsWith('/rpc/adh_election_submit')) {
+      const e = ELEICOES.find((x) => x.id === (corpo && corpo.p_id));
+      if (!e || !e.moderator_name) return json(r, { code: 'P0001', message: 'Informe o nome do moderador da eleição.' }, 400);
+      e.status = 'enviada'; return json(r, 'enviada');
+    }
+    if (p.endsWith('/rpc/adh_election_decide')) {
+      const e = ELEICOES.find((x) => x.id === (corpo && corpo.p_id));
+      if (!e) return json(r, { code: 'P0001', message: 'Ata não encontrada.' }, 400);
+      e.status = corpo.p_approve ? 'aprovada' : 'recusada'; e.decision_notes = corpo.p_notes; e.decided_at = dia(0); return json(r, e.status);
+    }
     if (p.endsWith('/regions')) return json(r, regioes);
     if (p.endsWith('/region_municipalities')) return json(r, regiaoMun);
     if (p.endsWith('/chapters')) return json(r, capitulos);
@@ -100,4 +127,4 @@ async function simular(page, papel) {
   return log;
 }
 
-module.exports = { simular, PERFIS, regioes, capitulos, comunicados, eventos, CONFIG, DELEG };
+module.exports = { simular, PERFIS, regioes, capitulos, comunicados, eventos, CONFIG, DELEG, ELEICOES, ELEITOS };

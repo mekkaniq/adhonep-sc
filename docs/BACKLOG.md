@@ -43,6 +43,18 @@ Claude simulou um ataque externo (sem chave secreta, sem admin). **Nenhuma falha
 - [DECIDIDO 25/11] Telefone do presidente: MANTER a opcao opt-in (capitulo escolhe via show_public; desligado por padrao). Nada a mudar.
 - [BAIXO] Cadastro publico e register_device abertos ao anonimo -> limite de taxa/captcha (entra no hardening com dominio/Vercel).
 
+## Feito 01/12/2026 — claude v1.19: Pacote 3 "Modo Eleição" (eleição de diretoria)
+- Página **Capítulos › Eleição de diretoria** no modelo oficial (9 cargos × Homens / Apoio Feminino / Apoio Jovem, "se reeleito",
+  CPF, endereço, telefone, e-mail, "informação adicional" no lugar do fax, diretor regional, moderador só pelo nome, data).
+- Fluxo: presidente/secretário (ou coordenador, na diretoria de apoio dele) preenche → envia → diretor regional aprova ou
+  devolve com observação → só aprovada vale: mandatos registrados em Mandatos (fecha o anterior do mesmo cargo; 1 ano ou
+  "mandato até") e, na diretoria dos homens, presidente/vice do capítulo trocados. Contador de atas pendentes no menu do diretor.
+- Impressão no layout do papel, 2 vias (1ª sede internacional, 2ª arquivo do capítulo) — sai em 2 páginas A4.
+- Privacidade: CPF/endereço só a diretoria (admin, estadual, regional, presidente/secretário, coordenadores do capítulo); sócio e público não.
+- Banco v3.26 (aplicada 01/12, só objetos novos, sem DROP). Testes: banco 255 OK (+29), tela 221 OK (+24).
+- Exceção nova em 30-perfis: excluir linhas de eleitos de ata em rascunho/devolvida (quem preenche). Ata enviada/aprovada só o admin apaga.
+- **O login do presidente NÃO muda sozinho** com a ata: se o presidente mudou, o administrador troca o login (segurança).
+
 ## Fazendo agora
 - **Pedidos do diretor estadual, pacote 1 (17/11/2026, branch `pacote-diretor-estadual`)** — no `/beta` e no app:
   (13) **Saúde dos capítulos só de SC** — [banco] v3.21 **APLICADA em 17/11/2026** (antes vinham ~350 capítulos do Brasil; agora 36 ativos e 22 regiões de SC). Teste `36-saude-so-sc.sql`.
@@ -77,7 +89,7 @@ Claude simulou um ataque externo (sem chave secreta, sem admin). **Nenhuma falha
   e "em nome de" quem designou. Secretário não designa secretário. Encerrar tira o acesso na hora; se o cargo de quem designou muda, acompanha.
   O antigo perfil "Representante de campo" (só via, ninguém usava) saiu dos formulários.
   [banco] v3.24 **APLICADA em 18/11/2026** com backup antes (`supabase/backups/2026-11-18-antes-v3.24-secretario.sql`). Testes `39-secretario.sql` e tela 1k.
-  **Falta do pacote 3:** ata preenchida no sistema → aprovação do diretor regional → nova diretoria; regente só pelo nome; PDF da ata; Modo Eleição.
+  **Pacote 3 feito em 01/12/2026 (v1.19)** — ver "Feito 01/12/2026" no topo.
   **Modelo oficial recebido (01/12/2026):** `docs/modelos-oficiais/formulario-eleicao-diretoria.jpg` — "Formulário de Eleição de Diretoria".
   Campos: capítulo (nome, nº, endereço, bairro, cidade, CEP, UF); 10 cargos (Presidente, 1º/2º Vice, 1º/2º Secretário, 1º/2º Tesoureiro,
   Diretor de sócios, Voz), cada um com marcação Homens / Apoio Feminino / Apoio Jovem e "se reeleito", e por pessoa: nome, CPF,

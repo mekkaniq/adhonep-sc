@@ -107,7 +107,8 @@ end $$;
 do $$
 declare r record;
   -- exceções combinadas (corrigir o próprio registro): confirmar com o Eduardo se continuam valendo
-  EXCLUSOES_PERMITIDAS text[] := array['chapter_meeting_log', 'leader_mandates', 'library_docs'];
+  -- adh_election_members: só linhas de ata em rascunho/devolvida, por quem preenche (Eduardo, 01/12/2026)
+  EXCLUSOES_PERMITIDAS text[] := array['chapter_meeting_log', 'leader_mandates', 'library_docs', 'adh_election_members'];
 begin
   for r in select tablename, policyname, coalesce(qual, '') q from pg_policies
            where schemaname = 'public' and cmd in ('DELETE', 'ALL') order by 1 loop

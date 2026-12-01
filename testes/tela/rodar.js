@@ -7,7 +7,7 @@ const path = require('path');
 // deixa o teste interceptar também os pedidos feitos pelo service worker (fotos guardadas no aparelho)
 process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS || '1';
 const { chromium } = require('playwright');
-const { simular, eventos: SIM_EVENTOS, CONFIG: SIM_CFG, DELEG: SIM_DELEG } = require('./simulador');
+const { simular, eventos: SIM_EVENTOS, CONFIG: SIM_CFG, DELEG: SIM_DELEG, ELEICOES: SIM_ELEICOES, ELEITOS: SIM_ELEITOS } = require('./simulador');
 
 const REPO = path.resolve(__dirname, '../..');
 // ADH_SITE=pasta → testa a pasta montada por scripts/montar-site.py (o que de fato vai para o ar)
@@ -595,6 +595,90 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
       await page.evaluate(() => showPage('users', document.querySelector('.nav[data-page="users"]'))).catch(() => {});
       await page.waitForTimeout(800);
       confere('Presidente: não vê pedidos de exclusão', await page.evaluate(() => { const b = document.getElementById('delReqBox'); return !b || b.hidden; }));
+      await ctx.close();
+    }
+
+    // ===== 1q) Eleição de diretoria (pacote 3, v3.26): presidente preenche e envia; diretor regional aprova; impressão oficial =====
+    {
+      SIM_ELEICOES.length = 0; SIM_ELEITOS.length = 0;
+      const { ctx, page, erros, log } = await abrir(browser, 'chapter_president', false);
+      page.on('dialog', (d) => d.accept());
+      await entrar(page);
+      const noMenu = await page.evaluate(() => { const b = document.querySelector('.nav[data-page="elections"]'); return !!b && !b.hidden; });
+      confere('Eleição: presidente vê "Eleição de diretoria" no menu', noMenu);
+      await page.evaluate(() => { showPage('elections', document.querySelector('.nav[data-page="elections"]')); return adhElLoad(); });
+      await page.waitForTimeout(500);
+      confere('Eleição: presidente vê o botão "Nova ata de eleição"', await page.evaluate(() => !document.getElementById('elNewBtn').hidden));
+      await page.evaluate(() => adhElNew());
+      await page.waitForTimeout(300);
+      const tela = await page.evaluate(() => ({ cap: (document.getElementById('elCap') || {}).value, cargos: document.querySelectorAll('#elBox .el-cargo').length,
+        fax: /fax/i.test(document.getElementById('elBox').innerText), info: /Informação adicional/.test(document.getElementById('elBox').innerText),
+        boards: [...(document.getElementById('elBoard') || { options: [] }).options].map((o) => o.value).join(',') }));
+      confere('Eleição: formulário tem os 9 cargos do modelo oficial', tela.cargos === 9, JSON.stringify(tela));
+      confere('Eleição: presidente só escolhe o próprio capítulo (4)', tela.cap === '4', JSON.stringify(tela));
+      confere('Eleição: as 3 diretorias (homens, apoio feminino, apoio jovem)', tela.boards === 'homens,feminino,jovem', tela.boards);
+      confere('Eleição: "fax" virou "Informação adicional"', !tela.fax && tela.info, JSON.stringify(tela));
+      await page.fill('#elM_presidente_nome', 'TESTE Presidente Eleito');
+      await page.fill('#elM_presidente_cpf', '000.000.000-00');
+      await page.click('#elBox .el-cargo:nth-of-type(2) summary');   // abre o bloco do 1º vice (fica recolhido)
+      await page.fill('#elM_vice1_nome', 'TESTE Vice Eleito');
+      await page.check('#elM_vice1_reeleito');
+      await page.fill('#elData', '2026-11-28');
+      await page.fill('#elMod', 'TESTE Moderador');
+      await page.click('#elEnviar');
+      await page.waitForTimeout(1200);
+      const criou = log.find((x) => x.m === 'POST' && x.p.endsWith('/adh_elections'));
+      const eleitos = log.find((x) => x.m === 'POST' && x.p.endsWith('/adh_election_members'));
+      const enviou = log.find((x) => x.m === 'POST' && x.p.endsWith('/rpc/adh_election_submit'));
+      confere('Eleição: ata gravada no banco com capítulo e diretoria', !!criou && criou.corpo.chapter_id === 4 && criou.corpo.board === 'homens' && criou.corpo.moderator_name === 'TESTE Moderador', JSON.stringify(criou && criou.corpo));
+      const pres = eleitos && (eleitos.corpo || []).find((x) => x.cargo === 'presidente'), vice = eleitos && (eleitos.corpo || []).find((x) => x.cargo === 'vice1');
+      confere('Eleição: eleitos gravados (nome, CPF, reeleito) sem duplicar cargo', !!pres && pres.cpf === '000.000.000-00' && !!vice && vice.reeleito === true && /on_conflict=election_id,cargo/.test(eleitos.q), JSON.stringify(eleitos && eleitos.q));
+      confere('Eleição: "Enviar ao diretor regional" chama a função de envio', !!enviou);
+      confere('Eleição: depois de enviada, a ata fica só para leitura', await page.evaluate(() => !document.getElementById('elEnviar') && document.getElementById('elM_presidente_nome').readOnly));
+      confere('Eleição (presidente): sem erro de JavaScript', erros.length === 0, erros.join(' | '));
+      await ctx.close();
+    }
+    {
+      const { ctx, page, erros, log } = await abrir(browser, 'regional_director', false);
+      page.on('dialog', (d) => d.accept());
+      await entrar(page);
+      await page.waitForTimeout(1800);
+      confere('Eleição: diretor regional vê o contador de ata pendente no menu', await page.evaluate(() => (document.getElementById('electionNavCount') || {}).textContent === '1'));
+      await page.evaluate(() => { showPage('elections', document.querySelector('.nav[data-page="elections"]')); return adhElLoad(); });
+      await page.waitForTimeout(400);
+      confere('Eleição: diretor regional vê o aviso "aguardando a sua aprovação"', await page.evaluate(() => /aguardando a sua aprovação/.test(document.getElementById('elBox').innerText)));
+      await page.click('#elBox [data-el-abrir]');
+      await page.waitForTimeout(400);
+      await page.click('#elDevolver');
+      await page.waitForTimeout(300);
+      confere('Eleição: devolver sem observação não chama o banco', !log.some((x) => x.p.endsWith('/rpc/adh_election_decide')));
+      await page.click('#elAprovar');
+      await page.waitForTimeout(800);
+      const dec = log.find((x) => x.p.endsWith('/rpc/adh_election_decide'));
+      confere('Eleição: diretor regional aprova a ata', !!dec && dec.corpo.p_approve === true, JSON.stringify(dec && dec.corpo));
+      confere('Eleição: aprovada mostra o aviso de nova diretoria', await page.evaluate(() => /Ata aprovada/.test(document.getElementById('elBox').innerText)));
+      await page.click('#elImprimir');
+      await page.waitForTimeout(600);
+      const imp = await page.evaluate(() => window.adhElUltimaImpressao || '');
+      confere('Eleição: impressão no layout oficial com 2 vias', /FORMULÁRIO DE ELEIÇÃO DE DIRETORIA/.test(imp) && /1ª VIA — SEDE INTERNACIONAL/.test(imp) && /2ª VIA — ARQUIVO DO CAPÍTULO/.test(imp), imp.slice(0, 120));
+      confere('Eleição: impressão traz o eleito, o moderador e "informação adicional" (sem fax)', /TESTE Presidente Eleito/.test(imp) && /TESTE Moderador/.test(imp) && /INFORMAÇÃO ADICIONAL/.test(imp) && !/FAX/.test(imp));
+      confere('Eleição (diretor regional): sem erro de JavaScript', erros.length === 0, erros.join(' | '));
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await abrir(browser, 'member', false);
+      await entrar(page);
+      confere('Eleição: sócio NÃO vê a página de eleição', await page.evaluate(() => { const b = document.querySelector('.nav[data-page="elections"]'); return !b || b.hidden || getComputedStyle(b).display === 'none'; }));
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await abrir(browser, 'chapter_president', true);
+      await entrar(page);
+      await page.evaluate(() => { showPage('elections', document.querySelector('.nav[data-page="elections"]')); return adhElLoad(); });
+      await page.waitForTimeout(400);
+      await page.evaluate(() => adhElNew());
+      await page.waitForTimeout(300);
+      confere('Celular: formulário de eleição sem rolagem lateral', await semRolagemLateral(page));
       await ctx.close();
     }
 
