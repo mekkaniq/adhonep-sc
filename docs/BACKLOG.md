@@ -78,6 +78,11 @@ Claude simulou um ataque externo (sem chave secreta, sem admin). **Nenhuma falha
   O antigo perfil "Representante de campo" (só via, ninguém usava) saiu dos formulários.
   [banco] v3.24 **APLICADA em 18/11/2026** com backup antes (`supabase/backups/2026-11-18-antes-v3.24-secretario.sql`). Testes `39-secretario.sql` e tela 1k.
   **Falta do pacote 3:** ata preenchida no sistema → aprovação do diretor regional → nova diretoria; regente só pelo nome; PDF da ata; Modo Eleição.
+  **Modelo oficial recebido (01/12/2026):** `docs/modelos-oficiais/formulario-eleicao-diretoria.jpg` — "Formulário de Eleição de Diretoria".
+  Campos: capítulo (nome, nº, endereço, bairro, cidade, CEP, UF); 10 cargos (Presidente, 1º/2º Vice, 1º/2º Secretário, 1º/2º Tesoureiro,
+  Diretor de sócios, Voz), cada um com marcação Homens / Apoio Feminino / Apoio Jovem e "se reeleito", e por pessoa: nome, CPF,
+  endereço, bairro, cidade, CEP, UF, telefone, fax, e-mail; nome do diretor regional; nome e assinatura do moderador; visto do novo
+  presidente; data. Duas vias: 1ª para a sede internacional, 2ª arquivada no capítulo. Aguardando o "pode fazer" e as decisões.
 - **Pedidos do diretor estadual, pacote 2 (18/11/2026, branch `pacotes-2-3`)** — no `/beta` e no app:
   (7/8) **Relatório trimestral** (março, junho, setembro, dezembro; prazo dia 5 do mês seguinte; a Saúde soma os 3 meses).
   **Nada é cobrado antes do lançamento**: a data fica em `adh_config` → `lancamento` (vazia = ninguém fica pendente; só o administrador muda).
